@@ -1,4 +1,5 @@
 import { HeroSection } from "@/components/sections/HeroSection";
+import { OpeningCeremonyBanner } from "@/components/sections/OpeningCeremonyBanner";
 import { HeroStatsSection } from "@/components/sections/HeroStatsSection";
 import { FeaturedCategoriesSection } from "@/components/sections/FeaturedCategoriesSection";
 import { PropertiesShowcase } from "@/components/sections/PropertiesShowcase";
@@ -55,6 +56,7 @@ export default async function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(homeJsonLd) }}
       />
+      <OpeningCeremonyBanner />
       <HeroSection />
       <HeroStatsSection />
       <FeaturedCategoriesSection categories={categoryCards} />
