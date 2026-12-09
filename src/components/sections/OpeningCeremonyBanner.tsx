@@ -305,6 +305,12 @@ export function OpeningCeremonyBanner() {
   const [phase, setPhase] = useState<Phase>("countdown");
   const [stepIndex, setStepIndex] = useState(0);
 
+  // Preload the banner image immediately during the countdown
+  useEffect(() => {
+    const img = new window.Image();
+    img.src = "/banner.webp";
+  }, []);
+
   useEffect(() => {
     if (phase !== "countdown") return;
 
@@ -396,12 +402,12 @@ export function OpeningCeremonyBanner() {
                   className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-500/15 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-amber-300 shadow-lg backdrop-blur-md"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                  Grand Opening Ceremony • Jalal Group
+                  Grand Opening Ceremony • Jalals Group
                 </motion.div>
 
                 <div className="relative w-full overflow-hidden rounded-2xl border border-amber-400/35 bg-[#081530] shadow-[0_24px_80px_rgba(0,0,0,0.75)] ring-1 ring-white/10">
                   <img
-                    src="/PakTurk_Jalals_GB_Tax_Exempt_Goods_18x10ft.png"
+                    src="/banner.webp"
                     alt="PakTurk & Jalal's Home Solutions - GB Tax-Exempt Goods Opening Ceremony"
                     className="h-auto max-h-[72vh] w-full object-contain"
                   />
