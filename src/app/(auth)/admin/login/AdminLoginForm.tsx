@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,11 @@ import { Input } from "@/components/ui/input";
 import { tryCreateSupabaseBrowserClient } from "@/lib/supabase/client";
 import { SupabaseSetupNotice } from "@/components/shared/SupabaseSetupNotice";
 import { hasStaffRoleFromRows, isStaffRole } from "@/lib/auth/staff";
+import {
+  checkLoginRateLimitAction,
+  clearLoginRateLimitAction,
+  recordFailedLoginAttemptAction,
+} from "@/server/auth/login-rate-limit";
 
 export function AdminLoginForm() {
   const router = useRouter();
@@ -27,15 +32,50 @@ export function AdminLoginForm() {
     searchParams.get("reset") === "success" ? "Password updated. Sign in with your new password." : ""
   );
   const [loading, setLoading] = useState(false);
+  const [lockoutSeconds, setLockoutSeconds] = useState(0);
+
+  useEffect(() => {
+    if (lockoutSeconds <= 0) return;
+    const timer = setInterval(() => {
+      setLockoutSeconds((prev) => {
+        const next = prev - 1;
+        if (next <= 0) {
+          setError("");
+          return 0;
+        }
+        setError(
+          `Too many login attempts. Please wait ${formatLockout(next)} before trying again.`
+        );
+        return next;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [lockoutSeconds]);
+
+  const formatLockout = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+  };
 
   const supabase = tryCreateSupabaseBrowserClient();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!supabase) return;
+    if (!supabase || lockoutSeconds > 0) return;
 
     setLoading(true);
     setError("");
+
+    const rateCheck = await checkLoginRateLimitAction(email, "admin");
+    if (!rateCheck.allowed) {
+      setLoading(false);
+      setLockoutSeconds(rateCheck.retryAfterSeconds);
+      setError(
+        `Too many login attempts. Please wait ${formatLockout(rateCheck.retryAfterSeconds)} before trying again.`
+      );
+      return;
+    }
 
     const { data, error: signInError } = await supabase.auth.signInWithPassword({
       email: email.trim().toLowerCase(),
@@ -44,9 +84,19 @@ export function AdminLoginForm() {
 
     if (signInError) {
       setLoading(false);
-      setError(signInError.message);
+      const attemptResult = await recordFailedLoginAttemptAction(email, "admin");
+      if (attemptResult.locked) {
+        setLockoutSeconds(attemptResult.retryAfterSeconds);
+        setError(
+          `Too many login attempts. Please wait ${formatLockout(attemptResult.retryAfterSeconds)} before trying again.`
+        );
+      } else {
+        setError(signInError.message);
+      }
       return;
     }
+
+    await clearLoginRateLimitAction(email, "admin");
 
     const metadataRole = data.user?.app_metadata?.role;
     let isStaff = typeof metadataRole === "string" && isStaffRole(metadataRole);
@@ -117,7 +167,7 @@ export function AdminLoginForm() {
         </div>
         {notice && <p className="text-sm text-emerald">{notice}</p>}
         {error && <p className="text-sm text-red">{error}</p>}
-        <Button type="submit" className="w-full" disabled={loading}>
+        <Button type="submit" className="w-full" disabled={loading || lockoutSeconds > 0}>
           {loading ? "Signing in..." : "Sign in to dashboard"}
         </Button>
       </form>
